@@ -12,7 +12,6 @@ from datetime import datetime
 from typing import AsyncGenerator, Any
 
 from homeassistant.components.tts import (
-    ATTR_PREFERRED_FORMAT,
     TextToSpeechEntity,
     TTSAudioRequest,
     TTSAudioResponse,
@@ -503,12 +502,6 @@ class OpenAITTSEntity(TextToSpeechEntity, RestoreEntity):
             CONF_CHIME_ENABLE: self._get_config_value(CONF_CHIME_ENABLE, False),
             CONF_CHIME_SOUND: self._get_config_value(CONF_CHIME_SOUND, "threetone.mp3"),
             CONF_NORMALIZE_AUDIO: self._get_config_value(CONF_NORMALIZE_AUDIO, False),
-            # Without a format, Home Assistant asks for MP3 (tts._DEFAULT_FORMAT),
-            # and only WAV streams: MP3 waits for the whole clip. An ESPHome
-            # satellite's announcements before its first voice run come without
-            # one (the integration sets WAV in handle_pipeline_start), so they
-            # waited ~10 s for a sentence. A caller that asks for MP3 still gets it.
-            ATTR_PREFERRED_FORMAT: "wav",
         }
 
     @property
