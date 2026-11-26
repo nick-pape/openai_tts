@@ -4,6 +4,7 @@ Setting up TTS entity with custom caching.
 from __future__ import annotations
 import logging
 import asyncio
+import time
 import os
 import re
 from functools import partial
@@ -65,6 +66,13 @@ WAV_HEADER_BYTES = 44
 # of silence pushes it out, then silence follows in real time.
 IDLE_TICK_S = 0.1
 FLUSH_SILENCE_S = 1.5
+# How long that silence may run with no new text before the reply is ended.
+# Home Assistant never ends the text of a pipeline it cancels (it does when an
+# announcement reaches the satellite mid-reply, as when the agent broadcasts
+# to every room, its own included), and without a limit the silence ran on
+# for good: Home Assistant's TTS cache keeps every chunk, about 230 MB an hour,
+# until it ran out of memory. Generous, as a delegated question can take minutes.
+MAX_IDLE_S = 600
 # Each sentence is synthesized on its own and the pieces arrive back to back,
 # which runs them together; a breath between them sounds natural.
 SENTENCE_GAP_S = 0.35
@@ -784,11 +792,17 @@ class OpenAITTSEntity(TextToSpeechEntity, RestoreEntity):
                             spoke = False
                             texts = aiter(request.message_gen)
                             next_text = asyncio.ensure_future(anext(texts))
+                            last_text = time.monotonic()
                             try:
                                 while True:
                                     if idle_ticks and spoke:
                                         done, _ = await asyncio.wait({next_text}, timeout=IDLE_TICK_S)
                                         if not done:
+                                            if time.monotonic() - last_text > MAX_IDLE_S:
+                                                _LOGGER.warning(
+                                                    "No reply text for %d s; ending the TTS stream "
+                                                    "(its pipeline was probably cancelled)", MAX_IDLE_S)
+                                                break
                                             yield None
                                             continue
                                     try:
@@ -796,6 +810,7 @@ class OpenAITTSEntity(TextToSpeechEntity, RestoreEntity):
                                     except StopAsyncIteration:
                                         break
                                     next_text = asyncio.ensure_future(anext(texts))
+                                    last_text = time.monotonic()
                                     full_text += text_chunk
                                     pending += text_chunk
                                     while (m := SENTENCE_END.search(pending)) is not None:
