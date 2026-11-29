@@ -77,7 +77,10 @@ MAX_IDLE_S = 600
 # which runs them together; a breath between them sounds natural.
 SENTENCE_GAP_S = 0.35
 # Voices whose recordings get VoiceClarity (EQ and compression tuned for them).
-CLARITY_VOICES = {"snoop-dogg", "nickp"}
+# Not snoop-dogg (2026-11-29): his reference sample was fixed at the source
+# (pocket-tts copies its spectrum), and the satellite sets his loudness itself.
+# VoiceClarity's +10 dB on top of that only fed the satellite's limiter.
+CLARITY_VOICES = {"nickp"}
 
 # Metadata key for duration stored in MP3 ID3 tags
 DURATION_METADATA_KEY = "tts_duration_ms"
